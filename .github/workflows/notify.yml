@@ -1,0 +1,29 @@
+name: notify
+on:
+  schedule:
+    - cron: '50 22 * * *'   # 07:50 JST
+    - cron: '50 9 * * *'    # 18:50 JST
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: send
+        env:
+          SUB: ${{ secrets.PUSH_SUB }}
+          PRV: ${{ secrets.VAPID_PRIVATE }}
+          PUB: ${{ vars.VAPID_PUBLIC }}
+          WHEN: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$SUB" ] || [ -z "$PRV" ] || [ -z "$PUB" ]; then echo "not configured"; exit 0; fi
+          npm install --no-save --silent web-push@3 >/dev/null 2>&1
+          node -e '
+          const w=require("web-push"),s=JSON.parse(process.env.SUB);
+          const body=process.env.WHEN==="50 9 * * *"?"夜の学習の時間です。10分だけでも大丈夫です。":"朝の学習の時間です。スタートを押すだけです。";
+          w.setVapidDetails("https://delft-tile.github.io/",process.env.PUB,process.env.PRV);
+          w.sendNotification(s,JSON.stringify({title:"Delft",body}),{TTL:3600})
+            .then(r=>console.log("sent",r.statusCode))
+            .catch(e=>{console.error("failed",e.statusCode||"");process.exit(1)});
+          '
